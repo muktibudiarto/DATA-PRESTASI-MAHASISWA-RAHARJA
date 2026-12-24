@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data prestasi mahasiswa</title>
+<style>
+/* Layout: judul, rekap tingkat, formulir lipat, filter, tabel lebar */
+:root{--bg:#f4f7f6;--card:#fff;--fg:#14262b;--mute:#5a6e73;--line:#cfdcda;--accent:#0d6e6e;--on:#fff;--head:#e2eeec;--bad:#a8322a;--f:'Plus Jakarta Sans',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f191b;--card:#162427;--fg:#e4eeed;--mute:#97adb0;--line:#2c4044;--accent:#4fc3bb;--on:#06201f;--head:#1d3134;--bad:#f08a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f191b;--card:#162427;--fg:#e4eeed;--mute:#97adb0;--line:#2c4044;--accent:#4fc3bb;--on:#06201f;--head:#1d3134;--bad:#f08a80;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--f)}
+main{padding-block:28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+h1{margin:0;font-size:1.6rem}p{margin:0;color:var(--mute)}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;border-block:1px solid var(--line);padding:10px 0;font-variant-numeric:tabular-nums}
+.stats b{font-size:1.5rem;color:var(--accent);margin-right:6px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+form h2{grid-column:1/-1;margin:0;font-size:1.05rem}
+label{display:grid;gap:4px;font-size:12px;font-weight:600}
+input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px;min-width:0;width:100%;box-sizing:border-box}
+button{font:inherit;font-weight:600;border:1px solid var(--accent);border-radius:6px;padding:8px 14px;background:var(--accent);color:var(--on);cursor:pointer}
+button.alt{background:transparent;color:var(--accent)}button.del{background:transparent;color:var(--bad);border-color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar{display:flex;flex-wrap:wrap;gap:8px}.bar>*{flex:1 1 150px;width:auto}.bar button{flex:0 0 auto}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;min-width:1300px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--head);text-align:center;vertical-align:middle;font-size:12px}
+td.c{text-align:center;font-variant-numeric:tabular-nums}
+td button{padding:3px 9px;margin:0 4px 4px 0;font-size:12px}a{color:var(--accent)}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap">
+</head>
+<body>
+<main>
+<header><h1>Data prestasi mahasiswa</h1><p>Rekap kegiatan dan prestasi tingkat provinsi/wilayah, nasional, dan internasional.</p></header>
+<div class="stats" id="stats"></div>
+<div class="box"><form id="f">
+<h2 id="ft">Tambah prestasi</h2>
+<label>Nama kegiatan<input id="kegiatan" required></label>
+<label>Waktu penyelenggaraan<input id="waktu" placeholder="mis. 12-14 Mei 2026" required></label>
+<label>Tingkat<select id="tingkat" required><option value="">Pilih</option><option value="prov">Provinsi/Wilayah</option><option value="nas">Nasional</option><option value="int">Internasional</option></select></label>
+<label>Prestasi yang dicapai<input id="prestasi" placeholder="mis. Juara 1" required></label>
+<label>Nama<input id="nama" required></label>
+<label>Tahun<input id="tahun" type="number" min="2000" max="2100" required></label>
+<label>Kategori<select id="kategori" required><option value="">Pilih</option><option>Akademik</option><option>Non-akademik</option></select></label>
+<label>Program studi<input id="prodi" value="Pendidikan Teknologi Informasi" required></label>
+<label>Bukti<input id="bukti" placeholder="mis. Sertifikat, SK, foto"></label>
+<label>Link bukti<input id="link" type="url" placeholder="https://drive.google.com/..."></label>
+<label>Keterangan<input id="ket"></label>
+<div class="row"><button type="submit" id="save">Simpan</button><button type="button" class="alt" id="cancel" hidden>Batal</button><span id="msg" role="status"></span></div>
+</form></div>
+<div class="bar">
+<input id="q" type="search" placeholder="Cari nama atau kegiatan" aria-label="Cari">
+<select id="ftahun" aria-label="Tahun"></select>
+<select id="ftingkat" aria-label="Tingkat"><option value="">Semua tingkat</option><option value="prov">Provinsi/Wilayah</option><option value="nas">Nasional</option><option value="int">Internasional</option></select>
+<select id="fkat" aria-label="Kategori"><option value="">Semua kategori</option><option>Akademik</option><option>Non-akademik</option></select>
+<button type="button" id="csv" class="alt" hidden>Unduh CSV</button>
+</div>
+<div class="wrap"><table>
+<thead><tr><th rowspan="2">No.</th><th rowspan="2">Nama Kegiatan</th><th rowspan="2">Waktu Penyelenggaraan</th><th colspan="3">Tingkat</th><th rowspan="2">Prestasi yang Dicapai</th><th rowspan="2">Nama</th><th rowspan="2">Tahun</th><th rowspan="2">Keterangan</th><th rowspan="2">Kategori</th><th rowspan="2">Program Studi</th><th rowspan="2">Bukti</th><th rowspan="2">Link</th><th rowspan="2">Aksi</th></tr>
+<tr><th>Provinsi/ Wilayah</th><th>Nasional</th><th>Internasional</th></tr></thead>
+<tbody id="tb"></tbody></table></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), F=['kegiatan','waktu','tingkat','prestasi','nama','tahun','kategori','prodi','bukti','link','ket'];
+const LV={prov:'Provinsi/Wilayah',nas:'Nasional',int:'Internasional'};
+let rows=[],db=null,edit=null,dl=null,armed=null,empty='Memuat data...';
+const msg=t=>$('msg').textContent=t;
+function shown(){const q=$('q').value.toLowerCase();return rows.filter(r=>(!q||(r.nama+' '+r.kegiatan).toLowerCase().includes(q))&&(!$('ftahun').value||String(r.tahun)===$('ftahun').value)&&(!$('ftingkat').value||r.tingkat===$('ftingkat').value)&&(!$('fkat').value||r.kategori===$('fkat').value)).sort((a,b)=>b.tahun-a.tahun||a.nama.localeCompare(b.nama))}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function render(){
+ const sel=$('ftahun').value,years=[...new Set(rows.map(r=>String(r.tahun)))].sort().reverse();
+ $('ftahun').replaceChildren(new Option('Semua tahun',''),...years.map(y=>new Option(y,y)));$('ftahun').value=years.includes(sel)?sel:'';
+ const list=shown();
+ $('stats').replaceChildren(...[['Total',list.length],...Object.entries(LV).map(([k,v])=>[v,list.filter(r=>r.tingkat===k).length])].map(([l,n])=>{const s=el('span');s.append(el('b',n),l);return s}));
+ $('tb').replaceChildren(...list.map((r,i)=>{const tr=el('tr');
+  tr.append(el('td',i+1,'c'),el('td',r.kegiatan),el('td',r.waktu),...Object.keys(LV).map(k=>el('td',r.tingkat===k?'✓':'','c')),...['prestasi','nama','tahun','ket','kategori','prodi','bukti'].map(k=>el('td',r[k])));
+  const lk=el('td');if(/^https?:\/\//i.test(r.link||'')){const a=el('a','Buka');a.href=r.link;a.target='_blank';a.rel='noopener';lk.append(a)}
+  const ax=el('td'),e=el('button','Ubah','alt'),d=el('button',armed===r.id?'Yakin hapus?':'Hapus','del');
+  e.onclick=()=>{edit=r.id;F.forEach(k=>$(k).value=r[k]??'');$('ft').textContent='Ubah prestasi';$('cancel').hidden=false;$('f').scrollIntoView()};
+  d.onclick=async()=>{if(armed!==r.id){armed=r.id;render();return}armed=null;try{if(db)await db.doc('prestasi/'+r.id).delete();else{rows=rows.filter(x=>x.id!==r.id);render()}if(edit===r.id)reset()}catch(x){msg('Gagal menghapus. Anda mungkin tidak punya izin.')}};
+  ax.append(e,d);tr.append(lk,ax);return tr}));
+ if(!list.length){const tr=el('tr'),td=el('td',rows.length?'Tidak ada data yang cocok dengan filter.':empty);td.colSpan=15;tr.append(td);$('tb').append(tr)}
+}
+function reset(){edit=null;$('f').reset();$('ft').textContent='Tambah prestasi';$('cancel').hidden=true}
+$('cancel').onclick=reset;
+$('f').onsubmit=async ev=>{ev.preventDefault();const d={};F.forEach(k=>d[k]=$(k).value.trim());d.tahun=Number(d.tahun);
+ const id=edit||'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);$('save').disabled=true;
+ try{if(db)await db.doc('prestasi/'+id).set(d);else{rows=rows.filter(x=>x.id!==id).concat({id,...d});render()}reset();msg(db?'Tersimpan.':'Tersimpan sementara, hilang saat halaman ditutup.')}
+ catch(x){msg('Gagal menyimpan. Periksa izin atau koneksi Anda, lalu coba lagi.')}$('save').disabled=false};
+['q','ftahun','ftingkat','fkat'].forEach(i=>$(i).oninput=render);
+$('csv').onclick=async()=>{const c=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const head=['No','Nama Kegiatan','Waktu Penyelenggaraan','Provinsi/Wilayah','Nasional','Internasional','Prestasi yang Dicapai','Nama','Tahun','Keterangan','Kategori','Program Studi','Bukti','Link'];
+ const body=shown().map((r,i)=>[i+1,r.kegiatan,r.waktu,...Object.keys(LV).map(k=>r.tingkat===k?'v':''),r.prestasi,r.nama,r.tahun,r.ket,r.kategori,r.prodi,r.bukti,r.link]);
+ try{await dl.save({filename:'data-prestasi.csv',data:'\ufeff'+[head,...body].map(a=>a.map(c).join(',')).join('\r\n')})}catch(x){msg('Unduhan dibatalkan atau gagal.')}};
+render();
+// Penyimpanan di browser ini (localStorage)
+const KEY='data-prestasi';
+const simpan=a=>localStorage.setItem(KEY,JSON.stringify(a));
+db={doc:p=>{const id=p.split('/')[1];const ubah=d=>{const a=rows.filter(x=>x.id!==id);if(d)a.push({...d,id});simpan(a);rows=a;render()};return{set:async d=>ubah(d),delete:async()=>ubah(null)}}};
+dl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}};
+$('csv').hidden=false;
+empty='Belum ada data. Isi formulir di atas untuk menambahkan prestasi pertama.';
+try{rows=JSON.parse(localStorage.getItem(KEY))||[]}catch(x){msg('Data tersimpan tidak bisa dibaca.')}
+render();
+</script>
+</body>
+</html>
